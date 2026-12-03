@@ -2,6 +2,7 @@
   "name": "archim/catalog",
   "description": "Catalog for product information management: what is offered in which channel, market and language, with categories, search and completeness",
   "type": "library",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/ByDomain/ArchIM",
   "support": {
     "issues": "https://github.com/ByDomain/ArchIM/issues",
