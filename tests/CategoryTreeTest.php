@@ -126,7 +126,7 @@ final class CategoryTreeTest extends TestCase
     #[Test]
     public function a_category_name_and_id_may_be_as_long_as_their_limits(): void
     {
-        self::assertSame(255, mb_strlen(new Category(CategoryId::of('pens'), null, ['pl-PL' => str_repeat('ą', 255)], Validity::always())->names['pl-PL']));
+        self::assertSame(str_repeat('ą', 255), new Category(CategoryId::of('pens'), null, ['pl-PL' => str_repeat('ą', 255)], Validity::always())->names['pl-PL']);
         self::assertSame(64, \strlen(CategoryId::of(str_repeat('a', 64))->value));
     }
 

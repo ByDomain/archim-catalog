@@ -71,7 +71,7 @@ final class EntryContentTest extends TestCase
     #[Test]
     public function names_and_identifiers_take_up_to_their_limit(): void
     {
-        self::assertSame(255, mb_strlen(new EntryText(Locale::of('pl-PL'), str_repeat('ą', 255))->name));
+        self::assertSame(str_repeat('ą', 255), new EntryText(Locale::of('pl-PL'), str_repeat('ą', 255))->name);
         self::assertSame(64, \strlen(Channel::of(str_repeat('a', 64))->name));
         self::assertSame(255, \strlen(ProductId::of(str_repeat('a', 255))->value));
     }
