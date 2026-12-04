@@ -25,6 +25,7 @@
   "require-dev": {
     "archim/catalog-contract": "^0.1",
     "archim/party-contract": "^0.1",
+    "archim/product-attribution-contract": "^0.1",
     "archim/product-contract": "^0.1",
     "archim/testing": "^0.1",
     "phpunit/phpunit": "^13.0"

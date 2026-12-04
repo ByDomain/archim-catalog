@@ -20,6 +20,7 @@ use ArchIM\Catalog\Infrastructure\Party\CatalogParties;
 use ArchIM\Catalog\Infrastructure\Product\CatalogProducts;
 use ArchIM\Catalog\Infrastructure\Product\EntriesOfWithdrawnProducts;
 use ArchIM\Catalog\Infrastructure\Product\ProductConnections;
+use ArchIM\Catalog\Infrastructure\ProductAttribution\ProductPartyLinks;
 use ArchIM\Catalog\Infrastructure\PublicEvent\CatalogHistory;
 use ArchIM\Catalog\Infrastructure\PublicEvent\CatalogPublicEventTranslator;
 use ArchIM\Catalog\Infrastructure\ReadModel\CatalogEntriesProjection;
@@ -95,6 +96,7 @@ final class CatalogDatabase
             $queries,
             $products,
             new ProductConnections($connectionFactory),
+            new ProductPartyLinks($connectionFactory),
             new CatalogParties($connectionFactory),
             new EntriesOfWithdrawnProducts(),
             new PublicEventOutbox(),
@@ -132,7 +134,7 @@ final class CatalogDatabase
     /** What the module's migration will do: the tables commands read before their events or projections arrive. */
     public static function migrate(): void
     {
-        foreach ([...CatalogProducts::schemaSql(), ...ProductConnections::schemaSql(), ...CatalogParties::schemaSql(), ...CatalogEntriesProjection::schemaSql(), ...CategoriesProjection::schemaSql()] as $statement) {
+        foreach ([...CatalogProducts::schemaSql(), ...ProductConnections::schemaSql(), ...ProductPartyLinks::schemaSql(), ...CatalogParties::schemaSql(), ...CatalogEntriesProjection::schemaSql(), ...CategoriesProjection::schemaSql()] as $statement) {
             self::connection()->executeStatement($statement);
         }
     }

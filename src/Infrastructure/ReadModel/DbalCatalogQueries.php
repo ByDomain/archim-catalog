@@ -18,6 +18,7 @@ use ArchIM\Catalog\Infrastructure\Converter\StoredValues;
 use ArchIM\Catalog\Infrastructure\Party\CatalogParties;
 use ArchIM\Catalog\Infrastructure\Product\CatalogProducts;
 use ArchIM\Catalog\Infrastructure\Product\ProductConnections;
+use ArchIM\Catalog\Infrastructure\ProductAttribution\ProductPartyLinks;
 use ArchIM\Catalog\PublishedLanguage\CatalogEntryId;
 use ArchIM\Catalog\PublishedLanguage\ProductId;
 use ArchIM\Catalog\ReadModel\CatalogEntryRecord;
@@ -48,8 +49,9 @@ use Interop\Queue\ConnectionFactory;
  * withdrawal (exclusive), as in Product. The search narrows the offer: full text over the entry's name and description
  * in the locale and the definition's name (PostgreSQL `simple` configuration, the same for every language), a category
  * and the categories below it shown at the moment, features of the definition version valid then, entry metadata.
- * Related offers, the parties of a product and completeness read Catalog's record of Product's relationships and links
- * (`ProductConnections`) and of the names of parties (`CatalogParties`); completeness applies the customer's
+ * Related offers read Catalog's record of Product's relationships (`ProductConnections`); the parties of a product and
+ * completeness read its record of Product attribution's links (`ProductPartyLinks`) and of the names of parties
+ * (`CatalogParties`); completeness applies the customer's
  * requirements per channel (`CompletenessRules`) to what an entry has at the moment.
  */
 final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
@@ -263,7 +265,7 @@ final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
     {
         $rows = $this->connection()->fetchAllAssociative(
             'SELECT l.role, l.party_id, ' . \sprintf(CatalogParties::NAME_AT, 'l.party_id', 'CAST(:at AS timestamptz)') . ' AS name
-             FROM ' . ProductConnections::LINKS . ' l
+             FROM ' . ProductPartyLinks::TABLE . ' l
              WHERE l.product = :product AND l.added
                AND (l.valid_from IS NULL OR l.valid_from <= CAST(:at AS timestamptz)) AND (l.valid_to IS NULL OR CAST(:at AS timestamptz) <= l.valid_to)
              ORDER BY l.role, name NULLS LAST, l.party_id',
@@ -290,7 +292,7 @@ final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
             static fn(array $place): bool => $place['channel'] === (string) $query->channel,
         ), 'category');
         $roles = $this->connection()->fetchFirstColumn(
-            'SELECT DISTINCT role FROM ' . ProductConnections::LINKS . '
+            'SELECT DISTINCT role FROM ' . ProductPartyLinks::TABLE . '
              WHERE product = :product AND added AND (valid_from IS NULL OR valid_from <= CAST(:at AS timestamptz)) AND (valid_to IS NULL OR CAST(:at AS timestamptz) <= valid_to)',
             ['product' => $entry['product_id'], 'at' => $at],
         );

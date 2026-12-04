@@ -77,8 +77,6 @@ final class ProductEventsContractTest extends TestCase
     {
         yield 'relationship added' => [ProductConnections::RELATIONSHIP_ADDED, ['id', 'version', 'type', 'symmetric', 'validFrom', 'validTo'], ['from', 'to']];
         yield 'relationship invalidated' => [ProductConnections::RELATIONSHIP_INVALIDATED, ['id', 'version', 'type', 'validTo'], ['from', 'to']];
-        yield 'party link added' => [ProductConnections::LINK_ADDED, ['id', 'version', 'role', 'party', 'validFrom', 'validTo'], ['product']];
-        yield 'party link invalidated' => [ProductConnections::LINK_INVALIDATED, ['id', 'version', 'role', 'party', 'validTo'], ['product']];
     }
 
     /**
@@ -87,7 +85,7 @@ final class ProductEventsContractTest extends TestCase
      */
     #[Test]
     #[DataProvider('connection_provider')]
-    public function catalog_reads_every_example_of_a_relationship_and_a_link(string $publicName, array $fields, array $products): void
+    public function catalog_reads_every_example_of_a_relationship(string $publicName, array $fields, array $products): void
     {
         $schemaFile = self::PRODUCT_SCHEMAS . $publicName . '.json';
         self::assertFileExists($schemaFile, 'Catalog subscribes to a name Product publishes');

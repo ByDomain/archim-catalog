@@ -3,7 +3,7 @@
 The catalog of [ArchIM](https://github.com/ByDomain/ArchIM)'s product information management: the office of sales. It
 turns product definitions into offers (what is offered, under which commercial name and description, in which channel,
 market and language, from when to when) and answers search and filtering questions over them. It learns about
-products and parties only from the public events of Product and Party.
+products and parties only from the public events of Product, Product attribution and Party.
 
 ## What it answers
 
@@ -21,8 +21,9 @@ products and parties only from the public events of Product and Party.
 - Full-text search over entries and definitions, narrowed by category, by the features of the valid version and by
   metadata.
 - Completeness of an entry for a channel against the requirements you configure.
-- Related offers (replacements, accessories, spare parts) and the parties behind a product, from Product's and Party's
-  public events; entries of a withdrawn definition are withdrawn through events only.
+- Related offers (replacements, accessories, spare parts) from Product's public events, and the parties behind a
+  product from Product attribution's and Party's, where those modules run; entries of a withdrawn definition are
+  withdrawn through events only.
 - Public events of published, changed and withdrawn entries and of category trees.
 
 ## Documentation

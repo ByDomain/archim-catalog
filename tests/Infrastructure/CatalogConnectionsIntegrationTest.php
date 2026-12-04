@@ -17,6 +17,7 @@ use ArchIM\Catalog\Infrastructure\Config\CatalogConfig;
 use ArchIM\Catalog\Infrastructure\Party\CatalogParties;
 use ArchIM\Catalog\Infrastructure\Product\ProductConnections;
 use ArchIM\Catalog\Infrastructure\Product\PublishedProductVersion;
+use ArchIM\Catalog\Infrastructure\ProductAttribution\ProductPartyLinks;
 use ArchIM\Catalog\PublishedLanguage\CatalogEntryGateway;
 use ArchIM\Catalog\PublishedLanguage\CatalogEntryId;
 use ArchIM\Catalog\PublishedLanguage\CategoryTreeGateway;
@@ -35,6 +36,7 @@ use ArchIM\Catalog\ReadModel\ProductParty;
 use ArchIM\Catalog\ReadModel\RelatedOffer;
 use ArchIM\Contract\Party\PartyContract;
 use ArchIM\Contract\Product\ProductContract;
+use ArchIM\Contract\ProductAttribution\ProductAttributionContract;
 use ArchIM\Messaging\MessageHeaders;
 use ArchIM\Testing\JsonSchemaContract;
 use ArchIM\Validity;
@@ -47,8 +49,8 @@ use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 
 /**
- * Phase 3c on real PostgreSQL, fed only by Product's and Party's public events: offers related through Product's
- * relationships, the parties behind a product with their names from Party (a person's name erased with the person), and
+ * Phase 3c on real PostgreSQL, fed only by public events: offers related through Product's relationships, the parties
+ * behind a product from Product attribution with their names from Party (a person's name erased with the person), and
  * the completeness of an entry for a channel. Each test has a channel and products of its own: the database is shared
  * by the integration tests.
  */
@@ -112,8 +114,8 @@ final class CatalogConnectionsIntegrationTest extends TestCase
         $this->link($ecotone, $pen, 'manufacturer', $maker);
         $this->link($ecotone, $pen, 'brand-owner', $owner);
         $this->link($ecotone, $pen, 'importer', $unknown);
-        $this->deliver($ecotone, ProductConnections::LINK_INVALIDATED, ['id' => Uuid::uuid4()->toString(), 'version' => 2, 'product' => self::identifier($pen), 'role' => 'distributor', 'party' => $maker, 'validTo' => '2027-12-31T23:59:59.000000+00:00']);
-        CatalogDatabase::drain($ecotone, CatalogConfig::PRODUCT_EVENTS);
+        $this->deliver($ecotone, ProductPartyLinks::LINK_INVALIDATED, ['id' => Uuid::uuid4()->toString(), 'version' => 2, 'product' => self::identifier($pen), 'role' => 'distributor', 'party' => $maker, 'validTo' => '2027-12-31T23:59:59.000000+00:00']);
+        CatalogDatabase::drain($ecotone, CatalogConfig::PRODUCT_ATTRIBUTION_EVENTS);
 
         self::assertSame([['brand-owner', 'Jan Nowak'], ['importer', null], ['manufacturer', 'Ink Works Group']], $this->parties($ecotone, $pen), 'one name per use, the latest fact; a link known only by its end is not shown');
 
@@ -150,7 +152,7 @@ final class CatalogConnectionsIntegrationTest extends TestCase
 
         $ecotone->getGateway(CatalogEntryGateway::class)->revise(new ReviseCatalogEntry(CatalogEntryId::ofString($entry), $this->content('Długopis P-100', ['pens'], ['badge' => 'new'], english: true), new \DateTimeImmutable(self::AT)));
         $this->link($ecotone, $pen, 'manufacturer', Uuid::uuid4()->toString());
-        CatalogDatabase::drain($ecotone, CatalogConfig::PRODUCT_EVENTS);
+        CatalogDatabase::drain($ecotone, CatalogConfig::PRODUCT_ATTRIBUTION_EVENTS);
 
         self::assertTrue($this->completeness($ecotone, $entry)->isComplete());
         self::assertSame([], $queries->incompleteEntries(new FindIncompleteEntries($this->channel, new \DateTimeImmutable(self::ASKED_AT))));
@@ -186,7 +188,7 @@ final class CatalogConnectionsIntegrationTest extends TestCase
 
     private function link(FlowTestSupport $ecotone, ProductId $product, string $role, string $party): void
     {
-        $this->deliver($ecotone, ProductConnections::LINK_ADDED, ['id' => Uuid::uuid4()->toString(), 'version' => 1, 'product' => self::identifier($product), 'role' => $role, 'party' => $party, 'validFrom' => null, 'validTo' => null]);
+        $this->deliver($ecotone, ProductPartyLinks::LINK_ADDED, ['id' => Uuid::uuid4()->toString(), 'version' => 1, 'product' => self::identifier($product), 'role' => $role, 'party' => $party, 'validFrom' => null, 'validTo' => null]);
     }
 
     /** @param array<string, mixed> $payload as Product's or Party's deployment sends it, checked against its schema */
@@ -194,6 +196,7 @@ final class CatalogConnectionsIntegrationTest extends TestCase
     {
         $schemas = match (explode('.', $publicName)[1]) {
             'product' => ProductContract::PUBLIC_EVENTS,
+            'product_attribution' => ProductAttributionContract::PUBLIC_EVENTS,
             'party' => PartyContract::PUBLIC_EVENTS,
         };
         JsonSchemaContract::assertMatches($schemas . $publicName . '.json', $payload);
