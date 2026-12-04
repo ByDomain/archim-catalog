@@ -44,7 +44,7 @@ final class CompletenessTest extends TestCase
         $rules = new ConfiguredCompletenessRules(['web' => new ChannelRequirements(inCategory: true)]);
 
         self::assertTrue($rules->requirementsOf(Channel::of('web'))->inCategory);
-        self::assertEquals(ChannelRequirements::none(), $rules->requirementsOf(Channel::of('shop')));
+        self::assertEquals(new ChannelRequirements([], [], false, []), $rules->requirementsOf(Channel::of('shop')));
     }
 
     #[Test]
@@ -53,4 +53,24 @@ final class CompletenessTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         new ConfiguredCompletenessRules(['Web Shop' => ChannelRequirements::none()]);
     }
+
+    /** @return iterable<string, array{\Closure(): mixed}> */
+    public static function malformed_requirements_provider(): iterable
+    {
+        yield 'locales as strings' => [static fn() => new ChannelRequirements(['pl-PL'])];
+        yield 'a metadata key not a string' => [static fn() => new ChannelRequirements(metadataKeys: [1])];
+        yield 'a party role not a string' => [static fn() => new ChannelRequirements(partyRoles: [true])];
+        yield 'requirements of another type' => [static fn() => new ConfiguredCompletenessRules(['web' => ['inCategory' => true]])];
+    }
+
+    /** @param \Closure(): mixed $make */
+    #[Test]
+    #[DataProvider('malformed_requirements_provider')]
+    public function requirements_are_configured_with_locales_and_names(\Closure $make): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $make();
+    }
+
 }

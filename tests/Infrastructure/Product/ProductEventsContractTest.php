@@ -113,10 +113,22 @@ final class ProductEventsContractTest extends TestCase
         self::assertSame('2027-08-31T22:00:00.000000+00:00', WithdrawnProduct::fromPayload(WithdrawnProduct::PRODUCT_TYPE, ['withdrawnFrom' => '2027-09-01T00:00:00.000000+02:00'] + $withdrawn)->withdrawnFrom->format('Y-m-d\TH:i:s.uP'));
     }
 
+    /** @return iterable<string, array{\Closure(): mixed, string}> */
+    public static function other_kind_provider(): iterable
+    {
+        yield 'relationship read as a withdrawal' => [static fn() => WithdrawnProduct::fromPayload('public.product.product_relationship_added', ['id' => 'pen-p100', 'version' => 2, 'withdrawnFrom' => '2027-09-01T00:00:00+00:00']), 'Not a withdrawal of a definition: public.product.product_relationship_added'];
+        yield 'withdrawal read as a version' => [static fn() => PublishedProductVersion::fromPayload('public.product.product_type_withdrawn', []), 'Not a published version of a definition: public.product.product_type_withdrawn'];
+    }
+
+    /** @param \Closure(): mixed $make */
     #[Test]
-    public function an_event_of_another_kind_is_refused(): void
+    #[DataProvider('other_kind_provider')]
+    public function an_event_of_another_kind_is_refused(\Closure $make, string $reason): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        WithdrawnProduct::fromPayload('public.product.product_relationship_added', ['id' => 'pen-p100', 'version' => 2, 'withdrawnFrom' => '2027-09-01T00:00:00+00:00']);
+        $this->expectExceptionMessage($reason);
+
+        $make();
     }
+
 }

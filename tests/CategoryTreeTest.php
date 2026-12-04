@@ -12,6 +12,7 @@ use ArchIM\Catalog\PublishedLanguage\Exception\CategoryTreeChangedMeanwhile;
 use ArchIM\Catalog\PublishedLanguage\Exception\CategoryTreeNotAllowed;
 use ArchIM\Catalog\PublishedLanguage\PublicEvent\CategoryTreeChanged;
 use ArchIM\Validity;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -101,4 +102,52 @@ final class CategoryTreeTest extends TestCase
     {
         return new Category(CategoryId::of($id), $parent === null ? null : CategoryId::of($parent), ['pl-PL' => 'Kategoria ' . $id], $validity ?? Validity::always());
     }
+
+    #[Test]
+    public function a_revision_is_checked_as_the_first_tree_is(): void
+    {
+        $trees = CatalogTestSupport::categoryTrees(CatalogTestSupport::bootstrap());
+        $trees->revise(new ReviseCategoryTree(Channel::of('web'), [self::category('pens')], null, new \DateTimeImmutable(self::AT)));
+
+        $this->expectException(CategoryTreeNotAllowed::class);
+        $this->expectExceptionMessage('is its own ancestor');
+
+        $trees->revise(new ReviseCategoryTree(Channel::of('web'), [self::category('a', 'b'), self::category('b', 'a')], 1, new \DateTimeImmutable(self::AT)));
+    }
+
+    #[Test]
+    public function the_names_of_a_category_are_kept_by_locale(): void
+    {
+        $category = new Category(CategoryId::of('pens'), null, ['pl-PL' => 'Długopisy', 'en-GB' => 'Pens'], Validity::always());
+
+        self::assertSame(['en-GB' => 'Pens', 'pl-PL' => 'Długopisy'], $category->names);
+    }
+
+    #[Test]
+    public function a_category_name_and_id_may_be_as_long_as_their_limits(): void
+    {
+        self::assertSame(255, mb_strlen(new Category(CategoryId::of('pens'), null, ['pl-PL' => str_repeat('ą', 255)], Validity::always())->names['pl-PL']));
+        self::assertSame(64, \strlen(CategoryId::of(str_repeat('a', 64))->value));
+    }
+
+    /** @return iterable<string, array{\Closure(): mixed, string}> */
+    public static function malformed_category_provider(): iterable
+    {
+        yield 'blank name' => [static fn() => new Category(CategoryId::of('pens'), null, ['pl-PL' => ' '], Validity::always()), 'Category pens has a name in every locale it is named in'];
+        yield 'name too long' => [static fn() => new Category(CategoryId::of('pens'), null, ['pl-PL' => str_repeat('a', 256)], Validity::always()), 'A category name has at most 255 characters'];
+        yield 'id too long' => [static fn() => CategoryId::of(str_repeat('a', 65)), 'A category id has at most 64 characters'];
+        yield 'id not in lower case' => [static fn() => CategoryId::of('Pens'), '"Pens" is not a category id: lowercase words joined by hyphens'];
+    }
+
+    /** @param \Closure(): mixed $make */
+    #[Test]
+    #[DataProvider('malformed_category_provider')]
+    public function a_category_name_and_id_are_bounded(\Closure $make, string $reason): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($reason);
+
+        $make();
+    }
+
 }

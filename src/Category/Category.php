@@ -27,7 +27,7 @@ final readonly class Category
         Assertion::notEmpty($names, \sprintf('Category %s has a name in at least one locale', $id));
         foreach ($names as $locale => $name) {
             Locale::of((string) $locale);
-            Assertion::notBlank(trim($name), \sprintf('Category %s has a name in every locale it is named in', $id));
+            Assertion::notBlank($name, \sprintf('Category %s has a name in every locale it is named in', $id));
             Assertion::maxLength($name, 255, 'A category name has at most 255 characters');
         }
         Assertion::false($parent?->equals($id) ?? false, \sprintf('Category %s is not its own parent', $id));

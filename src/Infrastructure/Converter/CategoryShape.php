@@ -20,7 +20,7 @@ final class CategoryShape
         return [
             'id' => (string) $category->id,
             'parent' => $category->parent === null ? null : (string) $category->parent,
-            'names' => array_map(static fn(string $locale, string $name): array => ['locale' => $locale, 'name' => $name], array_keys($category->names), array_values($category->names)),
+            'names' => array_map(static fn(string $locale, string $name): array => ['locale' => $locale, 'name' => $name], array_keys($category->names), $category->names),
             ...StoredValues::validity($category->validity),
         ];
     }

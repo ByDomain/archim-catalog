@@ -66,6 +66,6 @@ final class ContentShape
     /** @return list<array{key: string, value: string}> */
     public static function metadata(EntryContent $content): array
     {
-        return array_map(static fn(string $key, string $value): array => ['key' => $key, 'value' => $value], array_keys($content->metadata), array_values($content->metadata));
+        return array_map(static fn(string $key, string $value): array => ['key' => $key, 'value' => $value], array_keys($content->metadata), $content->metadata);
     }
 }

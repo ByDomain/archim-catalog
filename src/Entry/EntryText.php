@@ -14,7 +14,7 @@ final readonly class EntryText
         public string $name,
         public string $description = '',
     ) {
-        Assertion::notBlank(trim($name), 'An entry has a name in every locale it has a text in');
+        Assertion::notBlank($name, 'An entry has a name in every locale it has a text in');
         Assertion::maxLength($name, 255, 'A name has at most 255 characters');
     }
 }
