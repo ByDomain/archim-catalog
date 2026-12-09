@@ -11,7 +11,7 @@ use ArchIM\Messaging\Republication\RepublishableHistory;
 
 /**
  * Catalog's history for a consumer deployed after Catalog published (ADR 0010), Syndication first of all. The runtime
- * registers `republishable()` as the `RepublishableHistory` service.
+ * registers `republishable()` among the `RepublishableHistories` of its kernel.
  */
 final class CatalogHistory
 {

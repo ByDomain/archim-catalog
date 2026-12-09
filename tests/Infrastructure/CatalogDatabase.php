@@ -34,7 +34,7 @@ use ArchIM\Messaging\Outbox\OutboxConfig;
 use ArchIM\Messaging\Outbox\PublicEventOutbox;
 use ArchIM\Messaging\Republication\PublicEventRepublication;
 use ArchIM\Messaging\Republication\RepublicationGateway;
-use ArchIM\Messaging\Republication\RepublishableHistory;
+use ArchIM\Messaging\Republication\RepublishableHistories;
 use ArchIM\Messaging\Republication\RepublishedPublicEventReceiver;
 use Doctrine\DBAL\Connection;
 use Ecotone\Dbal\Configuration\DbalConfiguration;
@@ -112,7 +112,7 @@ final class CatalogDatabase
                 OfferableProducts::class => $products,
                 EntriesOfProducts::class => $queries,
                 Categories::class => $queries,
-                RepublishableHistory::class => CatalogHistory::republishable(),
+                RepublishableHistories::class => new RepublishableHistories(CatalogHistory::republishable()),
                 DbalConnectionFactory::class => $connectionFactory,
                 DistributedBus::class => $distributedBus,
             ],
