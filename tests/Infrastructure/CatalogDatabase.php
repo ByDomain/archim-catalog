@@ -36,6 +36,7 @@ use ArchIM\Messaging\Republication\PublicEventRepublication;
 use ArchIM\Messaging\Republication\RepublicationGateway;
 use ArchIM\Messaging\Republication\RepublishableHistories;
 use ArchIM\Messaging\Republication\RepublishedPublicEventReceiver;
+use ArchIM\Testing\ShortReceiveTimeout;
 use Doctrine\DBAL\Connection;
 use Ecotone\Dbal\Configuration\DbalConfiguration;
 use Ecotone\Dbal\DbalConnection;
@@ -120,12 +121,12 @@ final class CatalogDatabase
                 ->withEnvironment('test')
                 ->withServiceName('catalog')
                 ->withSkippedModulePackageNames(ModulePackageList::allPackagesExcept([ModulePackageList::DBAL_PACKAGE, ModulePackageList::EVENT_SOURCING_PACKAGE, ModulePackageList::ASYNCHRONOUS_PACKAGE]))
-                ->withExtensionObjects([
+                ->withExtensionObjects(ShortReceiveTimeout::of([
                     DbalConfiguration::createWithDefaults()->withTransactionOnCommandBus(true),
                     EventSourcingConfiguration::createWithDefaults(),
                     ...OutboxConfig::extensionObjects(),
                     ...CatalogConfig::extensionObjects(),
-                ]),
+                ])),
             addInMemoryStateStoredRepository: false,
             addInMemoryEventSourcedRepository: false,
         );
