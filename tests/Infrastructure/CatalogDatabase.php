@@ -8,11 +8,9 @@ use ArchIM\Catalog\CatalogEntry;
 use ArchIM\Catalog\Category\Categories;
 use ArchIM\Catalog\CategoryTree;
 use ArchIM\Catalog\Completeness\CompletenessRules;
-use ArchIM\Catalog\Completeness\ConfiguredCompletenessRules;
 use ArchIM\Catalog\Entry\EntriesOfProducts;
 use ArchIM\Catalog\Entry\OfferableProducts;
 use ArchIM\Catalog\Fixtures\RecordingDistributedBus;
-use ArchIM\Catalog\Infrastructure\Config\CatalogConfig;
 use ArchIM\Catalog\Infrastructure\Converter\CatalogEntryEventConverters;
 use ArchIM\Catalog\Infrastructure\Converter\CatalogEntryIdConverter;
 use ArchIM\Catalog\Infrastructure\Converter\CategoryTreeEventConverters;
@@ -21,7 +19,6 @@ use ArchIM\Catalog\Infrastructure\Product\CatalogProducts;
 use ArchIM\Catalog\Infrastructure\Product\EntriesOfWithdrawnProducts;
 use ArchIM\Catalog\Infrastructure\Product\ProductConnections;
 use ArchIM\Catalog\Infrastructure\ProductAttribution\ProductPartyLinks;
-use ArchIM\Catalog\Infrastructure\PublicEvent\CatalogHistory;
 use ArchIM\Catalog\Infrastructure\PublicEvent\CatalogPublicEventTranslator;
 use ArchIM\Catalog\Infrastructure\ReadModel\CatalogEntriesProjection;
 use ArchIM\Catalog\Infrastructure\ReadModel\CategoriesProjection;
@@ -53,8 +50,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Catalog as it runs in its deployment, for the integration tests: the entry stream in the PDO event store, the
  * synchronous read models of entries and categories, Catalog's records of Product's definitions, relationships and
- * links and of Party's names with their receivers, the public event outbox and the `catalog.product_events`,
- * `catalog.party_events` and `catalog.housekeeping` DBAL channels, all on one connection. The Distributed Bus the outbox forwards to is recorded.
+ * links and of Party's names with their receivers, the public event outbox, the port, channels and history of
+ * `CatalogAssembly`, all on one connection. The Distributed Bus the outbox forwards to is recorded.
  */
 final class CatalogDatabase
 {
@@ -78,13 +75,17 @@ final class CatalogDatabase
         }
     }
 
-    public static function bootstrap(RecordingDistributedBus $distributedBus = new RecordingDistributedBus(), CompletenessRules $rules = new ConfiguredCompletenessRules()): FlowTestSupport
+    /** @param ?CompletenessRules $rules the customer's requirements, instead of the module's default (none) */
+    public static function bootstrap(RecordingDistributedBus $distributedBus = new RecordingDistributedBus(), ?CompletenessRules $rules = null): FlowTestSupport
     {
         // PHPUnit keeps every test, and the Ecotone it holds, until the run ends: the previous test's connection is
         // closed here, or the integration suite runs out of PostgreSQL's connections
         self::$previous?->createContext()->getDbalConnection()->close();
         $connectionFactory = self::$previous = new DbalConnectionFactory(self::databaseDsn());
         self::migrate();
+        $assembly = new CatalogAssembly();
+        $rules ??= $assembly->port(CompletenessRules::class, $connectionFactory);
+        \assert($rules instanceof CompletenessRules);
         $products = new CatalogProducts($connectionFactory);
         $queries = new DbalCatalogQueries($connectionFactory, $rules);
         $services = [
@@ -113,29 +114,33 @@ final class CatalogDatabase
                 OfferableProducts::class => $products,
                 EntriesOfProducts::class => $queries,
                 Categories::class => $queries,
-                RepublishableHistories::class => new RepublishableHistories(CatalogHistory::republishable()),
+                CompletenessRules::class => $rules,
+                RepublishableHistories::class => new RepublishableHistories($assembly->republishableHistory()),
                 DbalConnectionFactory::class => $connectionFactory,
                 DistributedBus::class => $distributedBus,
             ],
             configuration: ServiceConfiguration::createWithDefaults()
                 ->withEnvironment('test')
-                ->withServiceName('catalog')
+                ->withServiceName($assembly->name())
                 ->withSkippedModulePackageNames(ModulePackageList::allPackagesExcept([ModulePackageList::DBAL_PACKAGE, ModulePackageList::EVENT_SOURCING_PACKAGE, ModulePackageList::ASYNCHRONOUS_PACKAGE]))
                 ->withExtensionObjects(ShortReceiveTimeout::of([
                     DbalConfiguration::createWithDefaults()->withTransactionOnCommandBus(true),
                     EventSourcingConfiguration::createWithDefaults(),
                     ...OutboxConfig::extensionObjects(),
-                    ...CatalogConfig::extensionObjects(),
+                    ...$assembly->extensionObjects(),
                 ])),
             addInMemoryStateStoredRepository: false,
             addInMemoryEventSourcedRepository: false,
         );
     }
 
-    /** What the module's migration will do: the tables commands read before their events or projections arrive. */
+    /**
+     * What the module's migration does (`CatalogAssembly::schemaSql()`): the tables commands read before their events
+     * or projections arrive.
+     */
     public static function migrate(): void
     {
-        foreach ([...CatalogProducts::schemaSql(), ...ProductConnections::schemaSql(), ...ProductPartyLinks::schemaSql(), ...CatalogParties::schemaSql(), ...CatalogEntriesProjection::schemaSql(), ...CategoriesProjection::schemaSql()] as $statement) {
+        foreach (new CatalogAssembly()->schemaSql() as $statement) {
             self::connection()->executeStatement($statement);
         }
     }

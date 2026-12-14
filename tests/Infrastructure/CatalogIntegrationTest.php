@@ -7,6 +7,7 @@ namespace ArchIM\Catalog\Infrastructure;
 use ArchIM\Catalog\CatalogEntry;
 use ArchIM\Catalog\Entry\Channel;
 use ArchIM\Catalog\Entry\Locale;
+use ArchIM\Catalog\Entry\WithdrawalReason;
 use ArchIM\Catalog\Event\CatalogEntryCreated;
 use ArchIM\Catalog\Event\CatalogEntryPublished;
 use ArchIM\Catalog\Fixtures\Entries;
@@ -17,6 +18,7 @@ use ArchIM\Catalog\PublishedLanguage\CatalogEntryGateway;
 use ArchIM\Catalog\PublishedLanguage\CatalogEntryId;
 use ArchIM\Catalog\PublishedLanguage\Command\CreateCatalogEntry;
 use ArchIM\Catalog\PublishedLanguage\Command\PublishCatalogEntry;
+use ArchIM\Catalog\PublishedLanguage\Command\WithdrawCatalogEntry;
 use ArchIM\Catalog\PublishedLanguage\Exception\CatalogEntryNotAllowed;
 use ArchIM\Catalog\PublishedLanguage\ProductId;
 use ArchIM\Catalog\PublishedLanguage\PublicEvent\CatalogEntryWithdrawn;
@@ -89,6 +91,32 @@ final class CatalogIntegrationTest extends TestCase
             array_map(static fn(CatalogEntryRecord $entry): array => [(string) $entry->entryId, $entry->status], $this->queries($ecotone)->entriesOf(new FindEntriesOfProduct($pen))),
             'every entry a new version of the definition reaches',
         );
+    }
+
+    #[Test]
+    public function an_entry_is_read_by_its_id_with_its_whole_content_and_its_withdrawal(): void
+    {
+        $ecotone = CatalogDatabase::bootstrap();
+        $pen = $this->product();
+        $this->publishVersion($ecotone, $pen, 1, '2026-12-01T00:00:00+00:00', 'Pen P-100');
+        CatalogDatabase::drain($ecotone, CatalogConfig::PRODUCT_EVENTS);
+        $entry = CatalogEntryId::random();
+        $content = Entries::pen(Validity::between(new \DateTimeImmutable('2026-12-01T00:00:00+00:00'), new \DateTimeImmutable('2027-12-31T23:59:59+00:00')));
+        $entries = $ecotone->getGateway(CatalogEntryGateway::class);
+        $entries->create(new CreateCatalogEntry($entry, $pen, $content, new \DateTimeImmutable(self::AT)));
+
+        $draft = $this->queries($ecotone)->entry($entry);
+        self::assertNotNull($draft);
+        self::assertEquals([$entry, $pen, 'draft', $content, null, null], [$draft->entryId, $draft->product, $draft->status, $draft->content, $draft->withdrawnFrom, $draft->withdrawalReason]);
+        self::assertSame('UTC', $draft->content->validity->validTo->getTimezone()->getName());
+
+        $entries->publish(new PublishCatalogEntry($entry, new \DateTimeImmutable(self::AT)));
+        $entries->withdraw(new WithdrawCatalogEntry($entry, new \DateTimeImmutable('2027-06-01T00:00:00+00:00'), WithdrawalReason::MANUAL, new \DateTimeImmutable(self::AT)));
+        $withdrawn = $this->queries($ecotone)->entry($entry);
+
+        self::assertNotNull($withdrawn);
+        self::assertSame(['withdrawn', '2027-06-01T00:00:00+00:00', WithdrawalReason::MANUAL], [$withdrawn->status, $withdrawn->withdrawnFrom?->format(\DATE_ATOM), $withdrawn->withdrawalReason]);
+        self::assertNull($this->queries($ecotone)->entry(CatalogEntryId::random()));
     }
 
     #[Test]

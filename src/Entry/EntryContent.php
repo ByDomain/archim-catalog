@@ -16,6 +16,9 @@ use Assert\Assertion;
  */
 final readonly class EntryContent
 {
+    /** A metadata key: a lower-case letter, then at most 63 lower-case letters, digits, `_`, `.` and `-`. */
+    public const string METADATA_KEY_PATTERN = '/^[a-z][a-z0-9_.-]{0,63}$/';
+
     /** @var list<EntryText> */
     public array $texts;
 
@@ -46,7 +49,7 @@ final readonly class EntryContent
         $names = array_map(strval(...), $channels);
         Assertion::same(\count($names), \count(array_unique($names)), 'A channel is named once');
         foreach ($metadata as $key => $value) {
-            Assertion::regex((string) $key, '/^[a-z][a-z0-9_.-]{0,63}$/', \sprintf('"%s" is not a metadata key', $key));
+            Assertion::regex((string) $key, self::METADATA_KEY_PATTERN, \sprintf('"%s" is not a metadata key', $key));
             Assertion::string($value, 'Metadata values are strings');
         }
 

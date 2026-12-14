@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArchIM\Catalog\ReadModel;
 
 use ArchIM\Catalog\Entry\Channel;
+use ArchIM\Catalog\PublishedLanguage\CatalogEntryId;
 use Ecotone\Dbal\DbalTransaction\DbalTransaction;
 use Ecotone\Messaging\Attribute\BusinessMethod;
 use Ecotone\Messaging\Attribute\Parameter\Payload;
@@ -18,6 +19,7 @@ use Ecotone\Messaging\Attribute\Parameter\Payload;
 interface CatalogQueriesGateway
 {
     public const string OFFER = 'catalog.read.offer';
+    public const string ENTRY = 'catalog.read.entry';
     public const string ENTRIES_OF_PRODUCT = 'catalog.read.entries-of-product';
     public const string SEARCH = 'catalog.read.search';
     public const string CATEGORIES = 'catalog.read.categories';
@@ -67,7 +69,11 @@ interface CatalogQueriesGateway
     #[BusinessMethod(self::INCOMPLETE_ENTRIES)]
     public function incompleteEntries(#[Payload] FindIncompleteEntries $query): array;
 
-    /** @return list<CatalogEntryRecord> */
+    /** An entry with its whole content, whatever its state; null when there is none under the id. */
+    #[BusinessMethod(self::ENTRY)]
+    public function entry(#[Payload] CatalogEntryId $entryId): ?CatalogEntryRecord;
+
+    /** @return list<CatalogEntryRecord> by id */
     #[BusinessMethod(self::ENTRIES_OF_PRODUCT)]
     public function entriesOf(#[Payload] FindEntriesOfProduct $query): array;
 }

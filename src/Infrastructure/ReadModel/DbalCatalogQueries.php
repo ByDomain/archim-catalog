@@ -14,6 +14,10 @@ use ArchIM\Catalog\Completeness\ConfiguredCompletenessRules;
 use ArchIM\Catalog\Completeness\EntryInChannel;
 use ArchIM\Catalog\Entry\Channel;
 use ArchIM\Catalog\Entry\EntriesOfProducts;
+use ArchIM\Catalog\Entry\EntryContent;
+use ArchIM\Catalog\Entry\EntryText;
+use ArchIM\Catalog\Entry\Locale;
+use ArchIM\Catalog\Entry\WithdrawalReason;
 use ArchIM\Catalog\Infrastructure\Converter\StoredValues;
 use ArchIM\Catalog\Infrastructure\Party\CatalogParties;
 use ArchIM\Catalog\Infrastructure\Product\CatalogProducts;
@@ -56,6 +60,8 @@ use Interop\Queue\ConnectionFactory;
  */
 final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
 {
+    private const string ENTRY_COLUMNS = 'entry_id, product_id, published, withdrawn, withdrawn_from, withdrawal_reason, channels, texts, valid_from, valid_to, metadata, categories';
+
     /**
      * The categories of `:channel` shown at `:at`: each valid then, reached from a root through categories valid then;
      * `path` orders them roots first, then depth first.
@@ -342,24 +348,22 @@ final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
         );
     }
 
+    #[QueryHandler(CatalogQueriesGateway::ENTRY)]
+    public function entry(CatalogEntryId $entryId): ?CatalogEntryRecord
+    {
+        $row = $this->connection()->fetchAssociative('SELECT ' . self::ENTRY_COLUMNS . ' FROM ' . CatalogEntriesProjection::TABLE . ' WHERE entry_id = :entry', ['entry' => (string) $entryId]);
+
+        return $row === false ? null : self::entryOf($row);
+    }
+
     /** @return list<CatalogEntryRecord> */
     #[QueryHandler(CatalogQueriesGateway::ENTRIES_OF_PRODUCT)]
     public function entriesOf(FindEntriesOfProduct $query): array
     {
-        $rows = $this->connection()->fetchAllAssociative(
-            'SELECT entry_id, product_id, published, withdrawn, withdrawn_from, channels, valid_from, valid_to
-             FROM ' . CatalogEntriesProjection::TABLE . ' WHERE product_id = :product ORDER BY entry_id',
+        return array_map(self::entryOf(...), $this->connection()->fetchAllAssociative(
+            'SELECT ' . self::ENTRY_COLUMNS . ' FROM ' . CatalogEntriesProjection::TABLE . ' WHERE product_id = :product ORDER BY entry_id',
             ['product' => (string) $query->product],
-        );
-
-        return array_map(static fn(array $row): CatalogEntryRecord => new CatalogEntryRecord(
-            CatalogEntryId::ofString($row['entry_id']),
-            ProductId::of($row['product_id']),
-            $row['withdrawn'] ? 'withdrawn' : ($row['published'] ? 'published' : 'draft'),
-            json_decode($row['channels'], true, flags: \JSON_THROW_ON_ERROR),
-            Validity::between(ReadModelConnection::toDate($row['valid_from']), ReadModelConnection::toDate($row['valid_to'])),
-            ReadModelConnection::toDate($row['withdrawn_from']),
-        ), $rows);
+        ));
     }
 
     public function notWithdrawn(ProductId $product): array
@@ -373,5 +377,31 @@ final readonly class DbalCatalogQueries implements EntriesOfProducts, Categories
     private function connection(): Connection
     {
         return ReadModelConnection::of($this->connectionFactory);
+    }
+
+    /** @param array<string, mixed> $row the columns of `ENTRY_COLUMNS` */
+    private static function entryOf(array $row): CatalogEntryRecord
+    {
+        $texts = json_decode($row['texts'], true, flags: \JSON_THROW_ON_ERROR);
+
+        return new CatalogEntryRecord(
+            CatalogEntryId::ofString($row['entry_id']),
+            ProductId::of($row['product_id']),
+            $row['withdrawn'] ? 'withdrawn' : ($row['published'] ? 'published' : 'draft'),
+            new EntryContent(
+                array_map(static fn(string $locale, array $text): EntryText => new EntryText(Locale::of($locale), $text['name'], $text['description']), array_keys($texts), $texts),
+                array_map(Channel::of(...), json_decode($row['channels'], true, flags: \JSON_THROW_ON_ERROR)),
+                Validity::between(self::utc($row['valid_from']), self::utc($row['valid_to'])),
+                json_decode($row['metadata'], true, flags: \JSON_THROW_ON_ERROR),
+                array_map(static fn(array $place): CategoryRef => new CategoryRef(Channel::of($place['channel']), CategoryId::of($place['category'])), json_decode($row['categories'], true, flags: \JSON_THROW_ON_ERROR)),
+            ),
+            self::utc($row['withdrawn_from']),
+            $row['withdrawal_reason'] === null ? null : WithdrawalReason::from($row['withdrawal_reason']),
+        );
+    }
+
+    private static function utc(?string $moment): ?\DateTimeImmutable
+    {
+        return ReadModelConnection::toDate($moment)?->setTimezone(new \DateTimeZone('UTC'));
     }
 }
