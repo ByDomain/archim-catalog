@@ -36,6 +36,6 @@ products and parties only from the public events of Product, Product attribution
 
 Apache License 2.0: see the `LICENSE` file.
 
-[using-a-module]: https://github.com/ByDomain/ArchIM/blob/master/docs/knowledge-base/engineering/using-a-module.md
+[using-a-module]: https://github.com/ByDomain/ArchIM/blob/master/docs/guides/using-a-module.md
 [catalog]: https://github.com/ByDomain/ArchIM/blob/master/docs/knowledge-base/target-model/contexts/catalog.md
 [catalog-contract]: https://github.com/ByDomain/ArchIM/tree/master/packages/catalog-contract
